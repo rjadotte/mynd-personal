@@ -422,21 +422,6 @@
 
   .table-scroll { overflow-x: auto; }
 
-  /* Blood pressure log */
-  .bp-today { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-  .bp-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 14px; }
-  .bp-chip.done { border-color: var(--good); color: var(--good); background: var(--good-soft); }
-  .bp-chip.due { border-color: var(--clay); color: var(--clay); }
-  .bp-stats { color: var(--slate); font-size: 13px; margin-bottom: 10px; line-height: 1.5; }
-  .bp-log { font-size: 13px; }
-  .bp-log th, .bp-log td { vertical-align: top; padding-left: 6px; padding-right: 6px; }
-  .bp-log td:first-child { white-space: nowrap; }
-  .bp-read { display: block; margin-bottom: 4px; }
-  .bp-read .bp-num { font-weight: 600; }
-  .bp-read .bp-meta { display: block; color: var(--slate); font-size: 11px; }
-  .bp-read .badge { font-size: 10px; padding: 0 5px; }
-  .bp-missing { color: var(--slate); }
-
   /* Weight */
   .weight-current {
     display: flex;
@@ -717,7 +702,6 @@ input:-webkit-autofill {
 .ww-col.sel .ww-day { color: var(--brand-coral); font-weight: 700; }
 .water-stats { font-family: var(--font-mono); font-size: 12px; color: var(--slate); margin: 8px 0 10px; }
 #waterSection table { min-width: 0; }
-#bpLogSection table { min-width: 0; width: 100%; }
 </style>
 </head>
 <body>
@@ -853,17 +837,6 @@ input:-webkit-autofill {
           <input type="date" id="bpDate" required>
         </div>
         <div class="field">
-          <label for="bpTime">Time</label>
-          <input type="time" id="bpTime" required>
-        </div>
-        <div class="field">
-          <label for="bpSlot">Reading</label>
-          <select id="bpSlot">
-            <option value="AM">Morning</option>
-            <option value="PM">Afternoon</option>
-          </select>
-        </div>
-        <div class="field">
           <label for="bpSys">Systolic</label>
           <input type="number" id="bpSys" step="1" min="0" style="width:80px;" required>
         </div>
@@ -879,20 +852,6 @@ input:-webkit-autofill {
       </form>
       <div class="target-ref" style="margin-top:8px;">Reference (AHA), not medical advice: Normal &lt;120/80 &middot; Elevated 120&ndash;129/&lt;80 &middot; Stage 1 130&ndash;139/80&ndash;89 &middot; Stage 2 &ge;140/&ge;90</div>
     </div>
-  </section>
-
-  <section id="bpLogSection">
-    <h2>Blood pressure log</h2>
-    <div class="bp-today" id="bpToday"></div>
-    <div class="bp-stats" id="bpStats"></div>
-    <div class="table-scroll">
-      <table class="bp-log">
-        <thead><tr><th>Date</th><th>Morning</th><th>Afternoon</th><th>Day avg</th></tr></thead>
-        <tbody id="bpLogBody"></tbody>
-      </table>
-    </div>
-    <div class="empty" id="bpLogEmpty" style="display:none;">No readings yet.</div>
-    <button type="button" class="btn ghost" id="bpLogMore" style="margin-top:10px; display:none;">Show more days</button>
   </section>
 
   <section class="grid-2" style="grid-template-columns: 1fr 1.2fr;">
@@ -1071,7 +1030,8 @@ input:-webkit-autofill {
   var RACES = [
     { name: "Bubble Run Tampa 5K", date: "2026-10-17", time: "Heat time on confirmation", place: "Florida State Fairgrounds", url: "https://bubblerun.com/registration-tampa" },
     { name: "Miles for Moffitt 10K + 5K", date: "2026-11-21", time: "10K 6:30 AM · 5K 8:00 AM", place: "Benchmark International Arena", url: "https://moffitt.org/give/get-involved/miles-for-moffitt" },
-    { name: "SKECHERS Hot Chocolate Run 10K", date: "2026-12-13", time: "8:00 AM", place: "Cotanchobee Fort Brooke Park", url: "https://hotchocolate15k.com/city/tampa/" },
+    { name: "Strong Over 50 Experience", date: "2026-11-15", time: "1:00 PM – 4:00 PM · World Record Attempt", place: "Armature Works, 1910 N Ola Ave", url: "https://events.strongoverfifty.com/armatureworks" },
+    { name: "SKECHERS Hot Chocolate Run 10K", date: "2026-12-13", time: "8:00 AM", place: "Cotanchobee Fort Brooke Park", url: "https://www.letsdothis.com/invite/6ab734e977e534cb834c6f4a?utm_source=experience_share&utm_medium=copy_link&utm_campaign=participant_invite" },
     { name: "Publix Gasparilla Distance Classic 8K", date: "2027-02-21", time: "9:15 AM (confirm 2027 schedule)", place: "Platt St & Bayshore Blvd", url: "https://www.rungasparilla.com/8k-course-information/" }
   ].sort(function (a, b) { return a.date.localeCompare(b.date); });
 
@@ -1877,134 +1837,10 @@ input:-webkit-autofill {
     return r.sys + "/" + r.dia + (r.pulse ? "/" + r.pulse : "");
   }
 
-  // Local calendar day (valueAsDate uses UTC, which jumps to tomorrow after 8 PM in Florida).
-  function bpLocalDay(d) {
-    d = d || new Date();
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  }
-  function bpSlotFromTime(t) {
-    if (!t) return null;
-    return parseInt(t.split(":")[0], 10) < 12 ? "AM" : "PM";
-  }
-  function bpSortKey(r) {
-    var t = r.time || (r.slot === "AM" ? "08:00" : r.slot === "PM" ? "15:00" : "12:00");
-    return r.date + "T" + t;
-  }
-  function bpSorted() {
-    return bpReadings.slice().sort(function (a, b) { return bpSortKey(a).localeCompare(bpSortKey(b)); });
-  }
-  function bpFmtTime(t) {
-    if (!t) return "";
-    var parts = t.split(":"), h = parseInt(parts[0], 10), m = parts[1];
-    return ((h % 12) || 12) + ":" + m + (h < 12 ? " AM" : " PM");
-  }
-  function bpAvg(list) {
-    if (!list.length) return null;
-    var n = list.length;
-    var sys = Math.round(list.reduce(function (s, r) { return s + r.sys; }, 0) / n);
-    var dia = Math.round(list.reduce(function (s, r) { return s + r.dia; }, 0) / n);
-    var pl = list.filter(function (r) { return r.pulse; });
-    var pulse = pl.length ? Math.round(pl.reduce(function (s, r) { return s + r.pulse; }, 0) / pl.length) : null;
-    return { sys: sys, dia: dia, pulse: pulse };
-  }
-  function bpReadHtml(r, idx) {
-    var st = classifyBP(r.sys, r.dia);
-    return '<span class="bp-read"><span class="bp-num">' + bpText(r) + '</span>' +
-      (r.time ? '<span class="bp-meta">' + bpFmtTime(r.time) + '</span>' : (r.slot ? '' : '<span class="bp-meta">no time</span>')) +
-      '<span class="bp-meta"><span class="badge ' + st.cls + '">' + st.label + '</span>' +
-      ' <button class="row-del bp-del" data-idx="' + idx + '" title="Delete reading">&times;</button></span></span>';
-  }
-
-  var bpLogDays = 14;
-  function renderBPLog() {
-    var body = document.getElementById("bpLogBody");
-    var emptyEl = document.getElementById("bpLogEmpty");
-    var moreBtn = document.getElementById("bpLogMore");
-    var todayEl = document.getElementById("bpToday");
-    var statsEl = document.getElementById("bpStats");
-    if (!body) return;
-
-    var byDay = {};
-    bpReadings.forEach(function (r, idx) {
-      (byDay[r.date] = byDay[r.date] || []).push({ r: r, idx: idx });
-    });
-    function slotOf(r) { return r.slot || bpSlotFromTime(r.time); }
-
-    // Today status
-    var today = bpLocalDay();
-    var tList = byDay[today] || [];
-    var hasAM = tList.some(function (e) { return slotOf(e.r) === "AM"; });
-    var hasPM = tList.some(function (e) { return slotOf(e.r) === "PM"; });
-    var untimedToday = tList.filter(function (e) { return !slotOf(e.r); }).length;
-    todayEl.innerHTML =
-      '<span class="bp-chip ' + (hasAM ? "done" : "due") + '">Today &middot; Morning ' + (hasAM ? "&#10003;" : "due") + '</span>' +
-      '<span class="bp-chip ' + (hasPM ? "done" : "due") + '">Afternoon ' + (hasPM ? "&#10003;" : "due") + '</span>' +
-      (untimedToday ? '<span class="bp-chip">' + untimedToday + ' untimed today</span>' : "");
-
-    // Last 7 days stats
-    var amList = [], pmList = [], both = 0;
-    for (var i = 0; i < 7; i++) {
-      var d = new Date(); d.setDate(d.getDate() - i);
-      var list = (byDay[bpLocalDay(d)] || []).map(function (e) { return e.r; });
-      var a = list.filter(function (r) { return slotOf(r) === "AM"; });
-      var p = list.filter(function (r) { return slotOf(r) === "PM"; });
-      amList = amList.concat(a); pmList = pmList.concat(p);
-      if (a.length && p.length) both++;
-    }
-    var amA = bpAvg(amList), pmA = bpAvg(pmList);
-    statsEl.innerHTML = 'Last 7 days: both readings taken <b>' + both + '/7</b> days' +
-      ' &middot; Morning avg ' + (amA ? bpText(amA) : "—") +
-      ' &middot; Afternoon avg ' + (pmA ? bpText(pmA) : "—");
-
-    // Day table
-    var days = Object.keys(byDay).sort().reverse();
-    body.innerHTML = "";
-    emptyEl.style.display = days.length ? "none" : "";
-    days.slice(0, bpLogDays).forEach(function (day) {
-      var entries = byDay[day].slice().sort(function (x, y) { return bpSortKey(x.r).localeCompare(bpSortKey(y.r)); });
-      var am = entries.filter(function (e) { return slotOf(e.r) === "AM"; });
-      var pm = entries.filter(function (e) { return slotOf(e.r) === "PM"; });
-      var other = entries.filter(function (e) { return !slotOf(e.r); });
-      var cell = function (list, isToday) {
-        if (!list.length) return '<span class="bp-missing">' + (day <= today ? "missed" : "") + '</span>';
-        return list.map(function (e) { return bpReadHtml(e.r, e.idx); }).join("");
-      };
-      var amCell = cell(am), pmCell = cell(pm);
-      if (other.length) {
-        // Older/imported readings have no time: show them in Morning column, marked untimed
-        var o = other.map(function (e) { return bpReadHtml(e.r, e.idx); }).join("");
-        amCell = am.length ? amCell + o : o;
-        if (!pm.length) pmCell = '<span class="bp-missing">—</span>';
-      }
-      if (day === today && !pm.length && !other.length) pmCell = '<span class="bp-missing">due</span>';
-      if (day === today && !am.length && !other.length) amCell = '<span class="bp-missing">due</span>';
-      var avg = bpAvg(entries.map(function (e) { return e.r; }));
-      var avgSt = classifyBP(avg.sys, avg.dia);
-      var tr = document.createElement("tr");
-      var dd = new Date(day + "T00:00:00");
-      var dayLbl = dd.toLocaleDateString(undefined, { weekday: "short" }) + "<br>" + dd.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-      tr.innerHTML = '<td>' + dayLbl + '</td><td>' + amCell + '</td><td>' + pmCell + '</td>' +
-        '<td><span class="bp-num">' + bpText(avg) + '</span><br><span class="badge ' + avgSt.cls + '">' + avgSt.label + '</span></td>';
-      body.appendChild(tr);
-    });
-    moreBtn.style.display = days.length > bpLogDays ? "" : "none";
-    body.querySelectorAll(".bp-del").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        var idx = parseInt(btn.getAttribute("data-idx"), 10);
-        var r = bpReadings[idx];
-        if (!r || !confirm("Delete " + bpText(r) + " on " + fmtDateDisplay(r.date) + "?")) return;
-        bpReadings.splice(idx, 1);
-        saveJSON(BP_KEY, bpReadings);
-        renderBP();
-      });
-    });
-  }
-
   function renderBP() {
     var currentEl = document.getElementById("bpCurrent");
     var sparkEl = document.getElementById("bpSpark");
-    var sorted = bpSorted();
-    renderBPLog();
+    var sorted = bpReadings.slice().sort(function (a, b) { return a.date.localeCompare(b.date); });
 
     if (sorted.length === 0) {
       currentEl.innerHTML = '<span class="val" style="font-size:16px; color: var(--slate);">No readings yet</span>';
@@ -2066,8 +1902,6 @@ input:-webkit-autofill {
   document.getElementById("bpForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var date = document.getElementById("bpDate").value;
-    var time = document.getElementById("bpTime").value;
-    var slot = document.getElementById("bpSlot").value;
     var sys = parseFloat(document.getElementById("bpSys").value);
     var dia = parseFloat(document.getElementById("bpDia").value);
     var pulse = parseFloat(document.getElementById("bpPulse").value) || null;
@@ -2075,35 +1909,17 @@ input:-webkit-autofill {
       alert("Enter a valid date, systolic, and diastolic value.");
       return;
     }
-    // One morning + one afternoon reading per day; re-entering a slot replaces it.
-    var existingIdx = bpReadings.findIndex(function (r) { return r.date === date && r.slot === slot; });
-    var entry = { date: date, time: time, slot: slot, sys: sys, dia: dia, pulse: pulse };
+    var existingIdx = bpReadings.findIndex(function (r) { return r.date === date; });
     if (existingIdx >= 0) {
-      if (!confirm("You already logged a " + (slot === "AM" ? "morning" : "afternoon") + " reading (" + bpText(bpReadings[existingIdx]) + ") for this day. Replace it?")) return;
-      bpReadings[existingIdx] = entry;
+      bpReadings[existingIdx].sys = sys;
+      bpReadings[existingIdx].dia = dia;
+      if (pulse) bpReadings[existingIdx].pulse = pulse;
     } else {
-      bpReadings.push(entry);
+      bpReadings.push({ date: date, sys: sys, dia: dia, pulse: pulse });
     }
     saveJSON(BP_KEY, bpReadings);
     renderBP();
     e.target.reset();
-    bpSetNow();
-  });
-
-  function bpSetNow() {
-    var now = new Date();
-    document.getElementById("bpDate").value = bpLocalDay(now);
-    var t = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
-    document.getElementById("bpTime").value = t;
-    document.getElementById("bpSlot").value = bpSlotFromTime(t);
-  }
-  document.getElementById("bpTime").addEventListener("change", function (e) {
-    var s = bpSlotFromTime(e.target.value);
-    if (s) document.getElementById("bpSlot").value = s;
-  });
-  document.getElementById("bpLogMore").addEventListener("click", function () {
-    bpLogDays += 14;
-    renderBPLog();
   });
 
   // ---------- Bootcamp ----------
@@ -2402,7 +2218,7 @@ input:-webkit-autofill {
 
     // Blood pressure
     if (bpReadings.length >= 1) {
-      var bSorted = bpSorted();
+      var bSorted = bpReadings.slice().sort(function (a, b) { return a.date.localeCompare(b.date); });
       var bLatest = bSorted[bSorted.length - 1];
       var status = classifyBP(bLatest.sys, bLatest.dia);
       var bpMonthly = monthlySeries(bpReadings, function (r) { return r.date; }, function (r) { return r.sys; }, "avg");
@@ -2558,7 +2374,7 @@ input:-webkit-autofill {
             var dia = parseFloat(parts[2]);
             var pulse = parts.length > 3 ? (parseFloat(parts[3]) || null) : null;
             if (!date || !sys || !dia || sys <= 0 || dia <= 0) return;
-            var existingIdx = bpReadings.findIndex(function (r) { return r.date === date && !r.slot; });
+            var existingIdx = bpReadings.findIndex(function (r) { return r.date === date; });
             if (existingIdx >= 0) {
               bpReadings[existingIdx].sys = sys;
               bpReadings[existingIdx].dia = dia;
@@ -2777,22 +2593,10 @@ input:-webkit-autofill {
     if (bpReadings.length === 0) {
       row("No readings yet.");
     } else {
-      var bSorted = bpSorted();
+      var bSorted = bpReadings.slice().sort(function (a, b) { return a.date.localeCompare(b.date); });
       var bLast = bSorted[bSorted.length - 1];
       var status = classifyBP(bLast.sys, bLast.dia);
       row("Latest: " + bLast.sys + "/" + bLast.dia + (bLast.pulse ? ", pulse " + bLast.pulse + " bpm" : "") + " (" + status.label + ") on " + fmtDateDisplay(bLast.date), { bold: true });
-      var pdfAm = [], pdfPm = [];
-      for (var pi = 0; pi < 7; pi++) {
-        var pd = new Date(); pd.setDate(pd.getDate() - pi);
-        var pds = bpLocalDay(pd);
-        bpReadings.forEach(function (r) {
-          if (r.date !== pds) return;
-          var sl = r.slot || bpSlotFromTime(r.time);
-          if (sl === "AM") pdfAm.push(r); else if (sl === "PM") pdfPm.push(r);
-        });
-      }
-      var pa = bpAvg(pdfAm), pp = bpAvg(pdfPm);
-      if (pa || pp) row("Last 7 days: morning avg " + (pa ? bpText(pa) : "—") + " (" + pdfAm.length + ") · afternoon avg " + (pp ? bpText(pp) : "—") + " (" + pdfPm.length + ")");
       row("Reference (AHA), not medical advice.", { size: 8 });
     }
     y += 10;
@@ -2832,10 +2636,10 @@ input:-webkit-autofill {
   });
 
   // ---------- Init ----------
-  document.getElementById("rDate").value = bpLocalDay();
-  document.getElementById("wDate").value = bpLocalDay();
-  bpSetNow();
-  document.getElementById("bcDate").value = bpLocalDay();
+  document.getElementById("rDate").valueAsDate = new Date();
+  document.getElementById("wDate").valueAsDate = new Date();
+  document.getElementById("bpDate").valueAsDate = new Date();
+  document.getElementById("bcDate").valueAsDate = new Date();
 
   renderRaces();
   renderWeek();
